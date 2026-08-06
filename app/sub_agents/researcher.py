@@ -32,17 +32,32 @@ async def initialize_session_state(
     callback_context: CallbackContext
 ) -> Optional[types.Content]:
     """Ensures necessary context variables exist in session state to prevent template formatting issues."""
-    # Find latest user message to use as the brief if not explicitly set
     brief = callback_context.state.get("brief")
-    if not brief:
-        # Search backward for the last message sent by the user
-        for event in reversed(callback_context.session.events or []):
-            if event.author == "user" and event.content and event.content.parts:
-                parts_text = [p.text for p in event.content.parts if p.text]
-                if parts_text:
-                    brief = " ".join(parts_text).strip()
-                    callback_context.state["brief"] = brief
-                    break
+
+    # Find the latest user message in the session history
+    last_user_event = None
+    for event in reversed(callback_context.session.events or []):
+        if event.author == "user" and event.content and event.content.parts:
+            parts_text = [p.text for p in event.content.parts if p.text]
+            if parts_text:
+                last_user_event = event
+                break
+
+    if last_user_event:
+        last_msg_text = " ".join([p.text for p in last_user_event.content.parts if p.text]).strip()
+        last_processed_id = callback_context.state.get("last_processed_message_id")
+
+        # Determine if we should update the brief:
+        # 1. If the brief is not set or is too short (failed guardrails in a previous attempt)
+        # 2. Or if we have already processed a message in this session and the user has sent a new one
+        is_brief_invalid = not brief or len(brief.strip()) < 15
+        is_new_user_message = last_processed_id is not None and last_processed_id != last_user_event.id
+
+        if is_brief_invalid or is_new_user_message:
+            callback_context.state["brief"] = last_msg_text
+
+        # Always update last_processed_message_id to the latest user message
+        callback_context.state["last_processed_message_id"] = last_user_event.id
 
     # If reference_url is missing, default it to empty string to prevent KeyError in prompt template
     if "reference_url" not in callback_context.state:
