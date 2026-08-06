@@ -6,3 +6,4 @@ __pycache__/
 uv.lock
 
 grading_rubric.txt
+app/.adk/

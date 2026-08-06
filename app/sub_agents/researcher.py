@@ -28,6 +28,28 @@ def input_safety_guardrail(
          )
     return None
 
+async def initialize_session_state(
+    callback_context: CallbackContext
+) -> Optional[types.Content]:
+    """Ensures necessary context variables exist in session state to prevent template formatting issues."""
+    # Find latest user message to use as the brief if not explicitly set
+    brief = callback_context.state.get("brief")
+    if not brief:
+        # Search backward for the last message sent by the user
+        for event in reversed(callback_context.session.events or []):
+            if event.author == "user" and event.content and event.content.parts:
+                parts_text = [p.text for p in event.content.parts if p.text]
+                if parts_text:
+                    brief = " ".join(parts_text).strip()
+                    callback_context.state["brief"] = brief
+                    break
+
+    # If reference_url is missing, default it to empty string to prevent KeyError in prompt template
+    if "reference_url" not in callback_context.state:
+        callback_context.state["reference_url"] = ""
+
+    return None
+
 researcher_agent = LlmAgent(
     name="Researcher",
     model="gemini-3.5-flash",
@@ -51,5 +73,6 @@ You are an expert, analytical Researcher Agent specialized in extracting high-va
 """,
     tools=[fetch_web_page_content],
     output_key="research_notes",
+    before_agent_callback=initialize_session_state,
     before_model_callback=input_safety_guardrail,
 )
