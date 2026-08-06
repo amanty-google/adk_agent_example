@@ -30,3 +30,8 @@ def test_sub_agent_routing():
     # Creative writing/planning mapped to Pro
     assert writer.model == "gemini-3.1-pro-preview"
     assert editor.model == "gemini-3.1-pro-preview"
+
+def test_agent_callbacks():
+    """Verify that root agent has after_agent_callback registered for memory saving."""
+    from app.tools import auto_save_session_to_memory_callback
+    assert root_agent.after_agent_callback == auto_save_session_to_memory_callback

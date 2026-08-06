@@ -4,12 +4,13 @@ from google.adk.models import Gemini
 from google.adk.agents import SequentialAgent
 
 from app.sub_agents import researcher_agent, writer_agent, editor_agent, publisher_agent
-from app.tools import StructuredLoggingPlugin
+from app.tools import StructuredLoggingPlugin, auto_save_session_to_memory_callback
 
 # Core sequential workflow agent
 root_agent = SequentialAgent(
     name="BlogWriterWorkflow",
-    sub_agents=[researcher_agent, writer_agent, editor_agent, publisher_agent]
+    sub_agents=[researcher_agent, writer_agent, editor_agent, publisher_agent],
+    after_agent_callback=auto_save_session_to_memory_callback
 )
 
 # Compaction Summarizer setup

@@ -1,18 +1,28 @@
 import requests
 from bs4 import BeautifulSoup
 from pydantic import BaseModel, Field
+from typing import Optional
 
 class WebReaderInput(BaseModel):
     url: str = Field(description="The absolute HTTP or HTTPS URL of the web page to fetch.")
 
-def fetch_web_page_content(input_data: WebReaderInput) -> str:
-    """Fetches the text content of a web page using a schema-validated input.
+class WebReaderOutput(BaseModel):
+    status: str = Field(description="The status of the fetch operation: 'success' or 'error'.")
+    content: Optional[str] = Field(default=None, description="The clean text content extracted from the web page (capped to 10,000 characters).")
+    error_message: Optional[str] = Field(default=None, description="Guided recovery instructions if the fetch operation failed.")
+
+def fetch_web_page_content(input_data: WebReaderInput) -> WebReaderOutput:
+    """Fetches the text content of a web page using strict input and output schemas.
     
     Args:
-        input_data: A WebReaderInput object containing the target URL.
-        
+        input_data: A WebReaderInput object containing:
+            - url (str): The absolute HTTP or HTTPS URL of the web page to fetch.
+            
     Returns:
-        The clean plain text contents of the page.
+        A WebReaderOutput object containing:
+            - status (str): 'success' if fetched and parsed, 'error' otherwise.
+            - content (str, optional): The cleaned plain text of the web page.
+            - error_message (str, optional): Actionable troubleshooting steps in case of error.
     """
     url = input_data.url
     try:
@@ -35,11 +45,17 @@ def fetch_web_page_content(input_data: WebReaderInput) -> str:
         chunks = (phrase.strip() for line in lines for phrase in line.split("  "))
         clean_text = '\n'.join(chunk for chunk in chunks if chunk)
         
-        # Return first 10,000 characters to prevent context window explosion
-        return clean_text[:10000]
+        return WebReaderOutput(
+            status="success",
+            content=clean_text[:10000]
+        )
     except Exception as e:
-        return (
+        guided_error = (
             f"Error fetching web page: {str(e)}. "
-            "Please verify that the URL is correct, has the correct http/https protocol, "
-            "and is publicly accessible."
+            "Please verify that the URL is correct, includes the correct protocol (http:// or https://), "
+            "and is publicly accessible without authentication."
+        )
+        return WebReaderOutput(
+            status="error",
+            error_message=guided_error
         )

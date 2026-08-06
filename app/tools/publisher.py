@@ -1,6 +1,7 @@
 import os
 import requests
 from pydantic import BaseModel, Field
+from typing import Optional
 from google.cloud import secretmanager
 
 class PublishInput(BaseModel):
@@ -8,8 +9,14 @@ class PublishInput(BaseModel):
     content: str = Field(description="The full blog post content in Markdown format.")
     tags: list[str] = Field(default=None, description="Optional list of tags for the post.")
 
+class PublishOutput(BaseModel):
+    status: str = Field(description="The status of the publishing operation: 'success' or 'error'.")
+    post_url: Optional[str] = Field(default=None, description="The URL of the published Medium draft post.")
+    title: Optional[str] = Field(default=None, description="The title of the published post.")
+    message: str = Field(description="Descriptive confirmation or recovery instructions in case of failure.")
+
 def get_medium_token() -> str:
-    """Attempts to retrieve the Medium token from Secret Manager, fallback to environment."""
+    """Attempts to retrieve the Medium token from Secret Manager, falling back to local environment."""
     project_id = os.environ.get("GOOGLE_CLOUD_PROJECT")
     secret_id = "MEDIUM_INTEGRATION_TOKEN"
     
@@ -20,27 +27,34 @@ def get_medium_token() -> str:
             response = client.access_secret_version(request={"name": name})
             return response.payload.data.decode("UTF-8").strip()
         except Exception:
-            # Fallback if Secret Manager access fails or is unconfigured
             pass
             
     return os.environ.get(secret_id, "")
 
-def publish_to_medium(input_data: PublishInput) -> str:
-    """Publishes a blog post to Medium as a draft.
+def publish_to_medium(input_data: PublishInput) -> PublishOutput:
+    """Publishes a blog post to Medium as a draft using strict input and output schemas.
     
     Args:
-        input_data: A PublishInput object containing the title, content, and tags.
-        
+        input_data: A PublishInput object containing:
+            - title (str): The title of the blog post.
+            - content (str): The markdown formatted post text.
+            - tags (list[str], optional): Search tags to categorize the post.
+            
     Returns:
-        A success message with the post URL, or a guided error message.
+        A PublishOutput object containing:
+            - status (str): 'success' if published, 'error' if retrieval or HTTP request fails.
+            - post_url (str, optional): The public link to the Medium draft.
+            - title (str, optional): The confirmed post title.
+            - message (str): Detailed success or recovery instruction in case of token failure.
     """
     token = get_medium_token()
     if not token:
-        return (
+        guided_error = (
             "Error: MEDIUM_INTEGRATION_TOKEN could not be retrieved. "
-            "Please ensure that the MEDIUM_INTEGRATION_TOKEN is set as an environment variable, "
+            "Please ensure that the MEDIUM_INTEGRATION_TOKEN environment variable is set "
             "or configured securely in Google Cloud Secret Manager."
         )
+        return PublishOutput(status="error", message=guided_error)
         
     headers = {
         "Authorization": f"Bearer {token}",
@@ -69,10 +83,17 @@ def publish_to_medium(input_data: PublishInput) -> str:
         post_response.raise_for_status()
         
         post_data = post_response.json()["data"]
-        return f"Success! Draft published. Title: {post_data['title']}, URL: {post_data['url']}"
-    except Exception as e:
-        return (
-            f"Error publishing to Medium: {str(e)}. "
-            "Please check if the Medium API token is valid, has the correct permissions, "
-            "and that you have not exceeded Medium API rate limits."
+        confirm_msg = f"Success! Draft published. Title: {post_data['title']}, URL: {post_data['url']}"
+        return PublishOutput(
+            status="success",
+            post_url=post_data["url"],
+            title=post_data["title"],
+            message=confirm_msg
         )
+    except Exception as e:
+        guided_error = (
+            f"Error publishing to Medium: {str(e)}. "
+            "Please check if the Medium API token is valid, has correct permissions, "
+            "and that you have not exceeded your Medium API rate limits."
+        )
+        return PublishOutput(status="error", message=guided_error)

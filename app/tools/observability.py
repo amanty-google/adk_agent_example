@@ -1,5 +1,6 @@
 import json
 import logging
+import asyncio
 from typing import Any, Optional
 from google.adk.plugins.base_plugin import BasePlugin
 from google.adk.agents.base_agent import BaseAgent
@@ -10,6 +11,38 @@ from google.adk.tools import ToolContext, BaseTool
 from google.genai import types
 
 logger = logging.getLogger("StructuredAgentLogger")
+
+def setup_telemetry() -> None:
+    """Configures distributed tracing using OpenTelemetry and OpenInference."""
+    try:
+        from opentelemetry import trace
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import SimpleSpanProcessor, ConsoleSpanExporter
+        from openinference.instrumentation.google_adk import GoogleADKInstrumentor
+
+        provider = TracerProvider()
+        # Output spans to stdout for debug/observability verification
+        processor = SimpleSpanProcessor(ConsoleSpanExporter())
+        provider.add_span_processor(processor)
+        trace.set_tracer_provider(provider)
+
+        # Instrument Google ADK calls
+        GoogleADKInstrumentor().instrument(tracer_provider=provider)
+        logger.info("OpenTelemetry distributed tracing configured successfully.")
+    except Exception as e:
+        logger.warning(f"Could not configure OpenTelemetry distributed tracing: {e}")
+
+# Initialize telemetry at import time
+setup_telemetry()
+
+async def auto_save_session_to_memory_callback(callback_context: CallbackContext) -> Optional[types.Content]:
+    """Consolidates session data and saves it to the Memory Bank service asynchronously in a background task."""
+    ic = getattr(callback_context, "_invocation_context", None)
+    if ic and getattr(ic, "memory_service", None) and ic.memory_service:
+        # Schedule the expensive memory consolidation in the background to prevent UI blocking
+        logger.info("[Memory] Spawning background consolidation task for session memory.")
+        asyncio.create_task(ic.memory_service.add_session_to_memory(ic.session))
+    return None
 
 class StructuredLoggingPlugin(BasePlugin):
     """Plugin to handle structured JSON logging, Intent vs Outcome capture, and PII scrubbing."""
