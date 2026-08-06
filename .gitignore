@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 .python-version
 uv.lock
+
+grading_rubric.txt

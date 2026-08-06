@@ -3,10 +3,9 @@ import logging
 from dotenv import load_dotenv
 
 from google.adk.runners import Runner
-from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
-from app.agent import root_agent
+from app.agent import app
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -30,26 +29,47 @@ async def run_blog_writer():
         "reference_url": ref_url
     }
 
-    # Setup Session Service and Runner
-    app_name = "blog_writer_app"
+    from google.adk.sessions import VertexAiSessionService
+    from google.adk.memory import VertexAiMemoryBankService
+
+    app_name = app.name
     user_id = "test_user_1"
     session_id = "test_session_1"
 
-    session_service = InMemorySessionService()
-    await session_service.create_session(
-        app_name=app_name,
-        user_id=user_id,
-        session_id=session_id,
-        state=initial_state
-    )
+    try:
+        # Connect to persistent databases: Vertex AI Session Service and Memory Bank
+        session_service = VertexAiSessionService(agent_engine_id=app_name)
+        memory_service = VertexAiMemoryBankService(agent_engine_id=app_name)
+        
+        await session_service.create_session(
+            app_name=app_name,
+            user_id=user_id,
+            session_id=session_id,
+            state=initial_state
+        )
+        logger.info("Initialized session with persistent Vertex AI Session Service.")
+    except Exception as e:
+        logger.warning(
+            f"Could not initialize persistent Vertex AI session services: {e}. "
+            "Falling back to InMemorySessionService."
+        )
+        from google.adk.sessions import InMemorySessionService
+        session_service = InMemorySessionService()
+        memory_service = None
+        
+        await session_service.create_session(
+            app_name=app_name,
+            user_id=user_id,
+            session_id=session_id,
+            state=initial_state
+        )
+        logger.info("Initialized session with InMemorySessionService.")
 
-    logger.info("Initialized session with state.")
-
-    # Initialize Runner
+    # Initialize Runner wrapping the App container and services
     runner = Runner(
-        agent=root_agent,
-        app_name=app_name,
-        session_service=session_service
+        app=app,
+        session_service=session_service,
+        memory_service=memory_service
     )
 
     logger.info("Starting agent workflow execution...")

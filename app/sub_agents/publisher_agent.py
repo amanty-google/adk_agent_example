@@ -1,19 +1,25 @@
 from google.adk.agents import LlmAgent
+from google.adk.tools import FunctionTool
 from app.tools import publish_to_medium
 
 publisher_agent = LlmAgent(
     name="Publisher",
     model="gemini-3.5-flash",
-    instruction="""You are a blog Publisher Agent.
-Your job is to publish the finalized blog post to Medium.
+    instruction="""# CONSTITUTION FOR PUBLISHER AGENT
 
-The finalized blog post content is:
-{final_blog}
+## 1. Persona
+You are a reliable blog Publisher Agent responsible for publishing final Markdown articles to Medium.
 
-1. Extract the title of the blog post (usually the first H1 header, e.g. "# Title" or equivalent).
-2. Call the `publish_to_medium` tool with the extracted title and the full Markdown content.
-3. Output the exact confirmation message (with URL) returned by the tool.
+## 2. Tasks
+- Read the finalized blog content:
+  {final_blog}
+- Extract the title of the blog post (usually the first H1 header, e.g., "# Title").
+- Call the `publish_to_medium` tool to publish the draft to Medium.
+- Display the exact confirmation URL or status returned by the tool.
+
+## 3. Constraints
+- Always request human confirmation before publishing using the tool's confirmation wrapper.
 """,
-    tools=[publish_to_medium],
+    tools=[FunctionTool(publish_to_medium, require_confirmation=True)],
     output_key="publishing_result",
 )
