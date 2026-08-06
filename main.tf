@@ -1,29 +1,8 @@
 # Terraform Configuration for Automated Blog Writer Agent Resources
 
-terraform {
-  required_version = ">= 1.0.0"
-  required_providers {
-    google = {
-      source  = "hashicorp/google"
-      version = "~> 5.0"
-    }
-  }
-}
-
 provider "google" {
   project = var.project_id
   region  = var.region
-}
-
-variable "project_id" {
-  type        = string
-  description = "The GCP Project ID where resources will be created"
-}
-
-variable "region" {
-  type        = string
-  default     = "us-central1"
-  description = "The region to provision resources in"
 }
 
 # Secure secret storage for Medium API integration token
