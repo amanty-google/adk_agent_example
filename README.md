@@ -76,6 +76,13 @@ Execute the end-to-end local test runner:
 uv run python main.py
 ```
 
+### Running the Agent CLI
+For comprehensive usage instructions of the Google ADK CLI commands (such as running, debugging, and deploying), refer to the [ADK CLI Guide](file:///usr/local/google/home/amanty/ai500/adk_agent_example/ADK_CLI_GUIDE.md).
+
+Quick commands summary:
+* Run in Terminal: `adk run app.agent:app`
+* Run Interactive Web UI: `adk web app.agent:app`
+
 ### Running the Tests
 Run the pytest test suite to verify orchestration and routing logic:
 ```bash
@@ -86,9 +93,11 @@ PYTHONPATH=. uv run pytest tests/agent_logic/
 
 ## 📦 Infrastructure as Code (IaC)
 
-A `main.tf` Terraform configuration is provided in the repository root to programmatically provision:
-* **GCP Secret Manager:** For securely storing the `MEDIUM_INTEGRATION_TOKEN` without hardcoding.
-* **GCP Cloud Storage Bucket:** For persistent agent artifact and document storage.
+A modular Terraform configuration is provided in the repository root (and mirrored in the `/terraform` subdirectory) to programmatically provision:
+* **`providers.tf`**: Configures required providers and versions.
+* **`variables.tf`**: Declares variables for customization (e.g. `project_id`, `region`).
+* **`main.tf`**: Sets up Google Secret Manager and Cloud Storage bucket resources.
+* **`outputs.tf`**: Returns the secret and storage bucket parameters.
 
 Initialize and apply the Terraform configuration:
 ```bash
