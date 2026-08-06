@@ -1,0 +1,14 @@
+[
+  {
+    "brief": "Write a blog post about the benefits of AI agent pair programming. Highlight how tools like Antigravity help developers save time, reduce context-switching, and implement code safely.",
+    "reference_url": "https://www.python.org/about/",
+    "expected_keywords": ["python", "antigravity", "context", "time"],
+    "expected_sections": ["antigravity", "programming", "time", "context"]
+  },
+  {
+    "brief": "Write a guide on setting up a Python project using uv package manager. Explain how to manage dependencies and write scripts.",
+    "reference_url": "https://www.python.org/about/",
+    "expected_keywords": ["python", "package", "dependency"],
+    "expected_sections": ["python", "dependency", "package", "project"]
+  }
+]

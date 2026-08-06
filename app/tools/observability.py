@@ -21,9 +21,11 @@ def setup_telemetry() -> None:
         from openinference.instrumentation.google_adk import GoogleADKInstrumentor
 
         provider = TracerProvider()
-        # Output spans to stdout for debug/observability verification
-        processor = SimpleSpanProcessor(ConsoleSpanExporter())
-        provider.add_span_processor(processor)
+        # Output spans to stdout for debug/observability verification (only when not running under pytest)
+        import os
+        if "PYTEST_CURRENT_TEST" not in os.environ:
+            processor = SimpleSpanProcessor(ConsoleSpanExporter())
+            provider.add_span_processor(processor)
         trace.set_tracer_provider(provider)
 
         # Instrument Google ADK calls
